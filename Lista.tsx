@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { db } from "../lib/supabase";
 import Grid, { Form } from "../components/Grid";
 
-export const CAMPOS_OS = "wonum:Ordem de Serviço;description:Descrição;worktype:Tipo:CM|PM|EM;assetnum:Ativo:@asset.assetnum;location:Local:@locations.location;jpnum:Plano de trabalho:@jobplan.jpnum;route:Rota:@routes.route;pmnum:MP:@pm.pmnum;reportedby:Relatado por;targstartdate:Início alvo:datetime-local;targcompdate:Fim alvo:datetime-local;schedstart:Início programado:datetime-local;schedfinish:Fim programado:datetime-local;actstart:Início real:datetime-local;actfinish:Fim real:datetime-local;estdur:Duração (h):num;failurecode:Classe de falha;problemcode:Problema;cxpersongroup:Grupo;cxexecdept:Depto. execução;cxcraft:Ofício;cxassetcomp:Componente;cxassetsys:Sistema;cxglseg:CX GL Seg;cxworeason:Motivo";
+export const CAMPOS_OS = "wonum:Ordem de Serviço;description:Descrição;worktype:Tipo:CM|PM|EM;assetnum:Ativo:@asset.assetnum;location:Local:@locations.location;jpnum:Plano de trabalho:@jobplan.jpnum;route:Rota:@routes.route;pmnum:MP:@pm.pmnum;reportedby:Relatado por;targstartdate:Início alvo:datetime-local;targcompdate:Fim alvo:datetime-local;schedstart:Início programado:datetime-local;schedfinish:Fim programado:datetime-local;actstart:Início real:datetime-local;actfinish:Fim real:datetime-local;estdur:Duração (h):num;failurecode:Classe de falha:@failurecode.failurecode;problemcode:Problema;cxpersongroup:Grupo;cxexecdept:Depto. execução;cxcraft:Ofício:@craft.craft;cxassetcomp:Componente;cxassetsys:Sistema;cxglseg:CX GL Seg;cxworeason:Motivo";
 
 export default function Lista() {
   const nav = useNavigate();
@@ -28,7 +28,7 @@ export default function Lista() {
         <label className="py-2"><input type="checkbox" checked={hist} onChange={(e) => setHist(e.target.checked)} /> Incluir histórico</label>
       </div>
       {erro && <p className="text-red-700">{erro}</p>}
-      <Grid rows={f} cols="wonum:Ordem de Serviço,description:Descrição,worktype:Tipo,cxexecdept:Depto. Execução,assetnum:Ativo,reportdate:Relatado em,status:Status"
+      <Grid rows={f} cols="wonum:Ordem de Serviço,description:Descrição,worktype:Tipo,cxexecdept:Depto. Execução,assetnum:Ativo,reportdate:Relatado em,status:Status,criado_por:Criado por"
         link={(r) => <Link className="text-blue-700" to={`/os/${r.workorderid}`}>{r.wonum}</Link>} />
     </>
   );

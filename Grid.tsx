@@ -3,20 +3,22 @@ import { db } from "../lib/supabase";
 
 export default function Grid({ rows, cols, link }: { rows: any[]; cols: string; link?: (r: any) => ReactNode }) {
   const c = cols.split(",").map((x) => x.split(":"));
+  const [f, setF] = useState<Record<string, string>>({});
+  const vis = rows.filter((r) => c.every(([k]) => String(r[k] ?? "").toLowerCase().includes((f[k] ?? "").toLowerCase())));
   return (
     <div className="overflow-x-auto bg-white">
       <table className="w-full text-sm text-left">
-        <thead className="bg-neutral-200"><tr>{c.map(([k, l]) => <th key={k} className="px-3 py-2">{l || k}</th>)}</tr></thead>
+        <thead className="bg-neutral-200"><tr>{c.map(([k, l]) => <th key={k} className="px-3 py-2">{l || k}<input aria-label={`Filtrar ${l || k}`} className="block w-full min-w-20 font-normal border-b border-neutral-500 px-1" value={f[k] ?? ""} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></th>)}</tr></thead>
         <tbody>
-          {rows.map((r, i) => <tr key={i} className="border-b">{c.map(([k], j) => <td key={k} className="px-3 py-2">{j === 0 && link ? link(r) : String(r[k] ?? "")}</td>)}</tr>)}
-          {!rows.length && <tr><td className="px-3 py-4 text-neutral-500" colSpan={c.length}>Nenhum registro.</td></tr>}
+          {vis.map((r, i) => <tr key={i} className="border-b">{c.map(([k], j) => <td key={k} className="px-3 py-2">{j === 0 && link ? link(r) : String(r[k] ?? "")}</td>)}</tr>)}
+          {!vis.length && <tr><td className="px-3 py-4 text-neutral-500" colSpan={c.length}>Nenhum registro.</td></tr>}
         </tbody>
       </table>
     </div>
   );
 }
 
-const PK: Record<string, string> = { locations: "locationsid", asset: "assetuid", pm: "pmuid", routes: "routesid", multiassetlocci: "multiid" };
+const PK: Record<string, string> = { locations: "locationsid", asset: "assetuid", pm: "pmuid", routes: "routesid", inventory: "inventoryid", multiassetlocci: "multiid" };
 const pk = (t: string) => PK[t] ?? t + "id";
 const BTN = "px-4 py-2 text-sm ";
 
@@ -58,7 +60,7 @@ export function Form({ table, campos, record, onDone }: { table: string; campos:
           const val = v[k] ?? "";
           const set = (x: any) => setV({ ...v, [k]: x });
           const cls = "w-full bg-neutral-100 border-b border-neutral-500 p-2";
-          const list = t?.startsWith("@") ? opts[k] ?? (val ? [[val, val]] : []) : t?.includes("|") ? t.split("|").map((o) => [o, o]) : null;
+          const list = t?.startsWith("@") ? [...(opts[k] ?? []), ...(val && !opts[k]?.some(([a]) => a === val) ? [[val, val]] : [])] : t?.includes("|") ? t.split("|").map((o) => [o, o]) : null;
           return (
             <label key={k} className={t === "area" ? "sm:col-span-3" : ""}>
               <span className="text-neutral-600">{label}</span>

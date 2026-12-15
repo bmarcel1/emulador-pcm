@@ -55,14 +55,14 @@ export default function Detalhe() {
         <Crud titulo="Tarefas" table="workorder" rows={d.tar ?? []} reload={load} cols="taskid:ID,description:Descrição,assetnum:Ativo,status:Status"
           campos="wonum:Nº da tarefa;taskid:ID:num;description:Descrição;assetnum:Ativo:@asset.assetnum;estdur:Duração (h):num;status:Status:WAPPR|APPR|INPRG|COMP|CLOSE|CAN"
           novo={{ parent: wo.wonum, istask: true, status: "WAPPR", taskid: ((d.tar?.length ?? 0) + 1) * 10, wonum: `${wo.wonum}-${(d.tar?.length ?? 0) + 1}` }} />
-        {C("Mão de obra", "wplabor", d.wpl ?? [], "craft:Ofício,quantity:Qtd,laborhrs:Horas,rate:Taxa", "craft:Ofício;skilllevel:Nível;laborcode:Técnico;quantity:Quantidade:num;laborhrs:Horas:num;rate:Taxa:num", { quantity: 1 })}
+        {C("Mão de obra", "wplabor", d.wpl ?? [], "craft:Ofício,quantity:Qtd,laborhrs:Horas,rate:Taxa", "craft:Ofício:@craft.craft;skilllevel:Nível;laborcode:Técnico;quantity:Quantidade:num;laborhrs:Horas:num;rate:Taxa:num", { quantity: 1 })}
         {([["Materiais", ["ITEM", "MATERIAL"]], ["Serviços", ["SERVICE"]], ["Ferramentas", ["TOOL"]]] as [string, string[]][]).map(([n, t]) =>
           C(n, "wpitem", wp(t), "description:Descrição,itemnum:Item,itemqty:Qtd,unitcost:Custo unit.,linecost:Total", `linetype:Tipo:${t.join("|")};itemnum:Item:@item.itemnum;description:Descrição;itemqty:Quantidade:num;unitcost:Custo unitário:num;location:Local:@locations.location;directreq:Compra direta:bool`, { linetype: t[0], itemqty: 1 }))}
       </>}
       {aba === "Reais" && <>
         <h2 className="font-semibold mb-1">Planejado x Real</h2>
         <div className="mb-4"><Grid rows={custos} cols="n:Categoria,p:Planejado,r:Real,v:Variação" /></div>
-        {C("Mão de obra", "labtrans", d.lab ?? [], "laborcode:Técnico,craft:Ofício,regularhrs:Horas,linecost:Total", "laborcode:Técnico;craft:Ofício;startdateentered:Data início:date;finishdateentered:Data fim:date;regularhrs:Horas:num;payrate:Taxa:num", {}, "refwo")}
+        {C("Mão de obra", "labtrans", d.lab ?? [], "laborcode:Técnico,craft:Ofício,regularhrs:Horas,linecost:Total", "laborcode:Técnico;craft:Ofício:@craft.craft;startdateentered:Data início:date;finishdateentered:Data fim:date;regularhrs:Horas:num;payrate:Taxa:num", {}, "refwo")}
         {C("Materiais", "matusetrans", d.mat ?? [], "itemnum:Item,issuetype:Tipo,quantity:Qtd,linecost:Total", "itemnum:Item:@item.itemnum;issuetype:Tipo:ISSUE|RETURN;quantity:Quantidade:num;unitcost:Custo unitário:num;storeloc:Almoxarifado:@locations.location", { issuetype: "ISSUE" }, "refwo")}
         {C("Serviços", "servrectrans", d.srv ?? [], "description:Descrição,quantity:Qtd,linecost:Total", "itemnum:Serviço:@item.itemnum;description:Descrição;quantity:Quantidade:num;unitcost:Custo unitário:num", {}, "refwo")}
         {C("Ferramentas", "tooltrans", d.tool ?? [], "itemnum:Ferramenta,toolhrs:Horas,linecost:Total", "itemnum:Ferramenta:@item.itemnum;toolqty:Quantidade:num;toolhrs:Horas:num;toolrate:Taxa:num", { toolqty: 1 }, "refwo")}
@@ -71,7 +71,7 @@ export default function Detalhe() {
         {C("Worklog", "worklog", d.log ?? [], "description:Descrição,logtype:Tipo,createby:Por,createdate:Data", "logtype:Tipo:CLIENTNOTE|WORK|UPDATE;createby:Por;description:Descrição:area", {}, "recordkey")}
         <Crud titulo="Descrição longa" table="longdescription" rows={d.ld ?? []} reload={load} cols="ldtext:Texto" campos="ldtext:Texto:area" novo={{ ldownertable: "WORKORDER", ldownercol: "DESCRIPTION", ldkey: wo.workorderid }} />
       </>}
-      {aba === ABAS[4] && C("Relatório de falhas", "failurereport", d.fail ?? [], "type:Tipo,linenum:Linha,failurecode:Código", "type:Tipo:PROBLEM|CAUSE|REMEDY;linenum:Linha:num;failurecode:Código;assetnum:Ativo:@asset.assetnum", { assetnum: wo.assetnum })}
+      {aba === ABAS[4] && C("Relatório de falhas", "failurereport", d.fail ?? [], "type:Tipo,linenum:Linha,failurecode:Código", "type:Tipo:PROBLEM|CAUSE|REMEDY;linenum:Linha:num;failurecode:Código:@failurecode.failurecode;assetnum:Ativo:@asset.assetnum", { assetnum: wo.assetnum })}
     </>
   );
 }

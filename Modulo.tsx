@@ -9,9 +9,13 @@ const M: Record<string, Mod> = {
   locais: { t: "Locais", tab: "locations", cols: "location:Local,description:Descrição,type:Tipo,status:Status", novo: { type: "OPERATING", status: "OPERATING" },
     campos: "location:Local;description:Descrição;type:Tipo:OPERATING|STOREROOM|REPAIR;status:Status:OPERATING|DECOMMISSIONED;glaccount:Conta contábil;cxpersongroup:Grupo;cxassettype:Tipo de ativo;cxglseg:CX GL Seg;cxposition:Posição" },
   ativos: { t: "Ativos", tab: "asset", cols: "assetnum:Ativo,description:Descrição,location:Local,status:Status", novo: { status: "OPERATING" },
-    campos: "assetnum:Ativo;description:Descrição;location:Local:@locations.location;parent:Ativo pai:@asset.assetnum;status:Status;priority:Prioridade:num;serialnum:Nº série;manufacturer:Fabricante;failurecode:Classe de falha;isrunning:Em funcionamento:bool;cxpersongroup:Grupo;cxabcd:ABC;cxcomplevel:Complexidade;cxglseg:CX GL Seg;cxposition:Posição;cxrelatedid:Nº ativo relacionado" },
+    campos: "assetnum:Ativo;description:Descrição;location:Local:@locations.location;parent:Ativo pai:@asset.assetnum;status:Status;priority:Prioridade:num;serialnum:Nº série;manufacturer:Fabricante;failurecode:Classe de falha:@failurecode.failurecode;isrunning:Em funcionamento:bool;cxpersongroup:Grupo;cxabcd:ABC;cxcomplevel:Complexidade;cxglseg:CX GL Seg;cxposition:Posição;cxrelatedid:Nº ativo relacionado" },
   itens: { t: "Item Mestre", tab: "item", cols: "itemnum:Item,description:Descrição,itemtype:Tipo,status:Status", novo: { itemtype: "ITEM", status: "ACTIVE" },
     campos: "itemnum:Item;description:Descrição;itemtype:Tipo:ITEM|TOOL|SERVICE;issueunit:Unid. saída;orderunit:Unid. compra;rotating:Rotativo:bool;status:Status;cxsapmat:Material SAP;cxitemclass:Classe;cxprodfam:Família" },
+  inventario: { t: "Inventário", tab: "inventory", cols: "itemnum:Item,location:Almoxarifado,curbal:Saldo,reorder:Ponto de pedido,deliverytime:Prazo (dias)",
+    campos: "itemnum:Item:@item.itemnum;location:Almoxarifado:@locations.location;binnum:Posição;curbal:Saldo:num;reorder:Ponto de pedido:num;deliverytime:Prazo de entrega (dias):num" },
+  oficios: { t: "Ofícios", tab: "craft", cols: "craft:Ofício,description:Descrição,rate:Taxa/h", campos: "craft:Ofício:@craft.craft;description:Descrição;rate:Taxa/h:num" },
+  falhas: { t: "Códigos de Falha", tab: "failurecode", cols: "failurecode:Código,description:Descrição,type:Tipo", campos: "failurecode:Código;description:Descrição;type:Tipo:CLASS|PROBLEM|CAUSE|REMEDY" },
   planos: { t: "Planos de Trabalho", tab: "jobplan", cols: "jpnum:Plano,description:Descrição,jpduration:Duração,status:Status", novo: { status: "ACTIVE" },
     campos: `jpnum:Plano;description:Descrição;pluscrevnum:Revisão:num;status:Status:${ST};jpduration:Duração (h):num;priority:Prioridade:num;cxworktype:Tipo de serviço;cxpersongroup:CX Grupo;persongroup:Grupo;supervisor:Supervisor` },
   rotas: { t: "Rotas", tab: "routes", cols: "route:Rota,description:Descrição,routestopsbecome:Paradas viram,status:Status", novo: { status: "ACTIVE", routestopsbecome: "TASK" },
@@ -46,7 +50,7 @@ function ItensPlano({ jp }: { jp: any }) {
       <Crud titulo="Tarefas do plano" table="jobtask" rows={[...d[0]].sort((a, b) => a.jptask - b.jptask)} reload={load} novo={{ ...chave, jptask: (d[0].length + 1) * 10 }}
         cols="jptask:Tarefa,description:Descrição,taskduration:Duração (h)" campos="jptask:Tarefa:num;description:Descrição;taskduration:Duração (h):num" />
       <Crud titulo="Mão de obra" table="joblabor" rows={d[1]} reload={load} novo={{ ...chave, quantity: 1 }}
-        cols="craft:Ofício,quantity:Qtd,laborhrs:Horas,rate:Taxa" campos="craft:Ofício;skilllevel:Nível;laborcode:Técnico;quantity:Quantidade:num;laborhrs:Horas:num;rate:Taxa:num" />
+        cols="craft:Ofício,quantity:Qtd,laborhrs:Horas,rate:Taxa" campos="craft:Ofício:@craft.craft;skilllevel:Nível;laborcode:Técnico;quantity:Quantidade:num;laborhrs:Horas:num;rate:Taxa:num" />
       <Crud titulo="Materiais, serviços e ferramentas" table="jobmaterial" rows={d[2]} reload={load} novo={{ ...chave, linetype: "ITEM", itemqty: 1 }}
         cols="linetype:Tipo,itemnum:Item,description:Descrição,itemqty:Qtd,unitcost:Custo unit."
         campos="linetype:Tipo:ITEM|MATERIAL|SERVICE|TOOL;itemnum:Item:@item.itemnum;description:Descrição;itemqty:Quantidade:num;unitcost:Custo unitário:num" />
@@ -74,7 +78,7 @@ export default function Modulo() {
     <>
       <h1 className="text-2xl mb-3">{m.t}</h1>
       {msg && <p className="mb-2 text-sm">{msg}</p>}
-      <Crud table={m.tab} cols={m.cols} campos={m.campos} novo={m.novo} rows={rows} reload={load}
+      <Crud table={m.tab} cols={["asset","locations","jobplan","routes","pm"].includes(m.tab) ? m.cols + ",criado_por:Criado por" : m.cols} campos={m.campos} novo={m.novo} rows={rows} reload={load}
         acao={key === "mp" ? (r) => <button className="ml-3 bg-neutral-800 text-white px-2 py-1" onClick={() => gerar(r)}>Gerar OS</button> : undefined}
         filho={key === "rotas" ? (r) => <Paradas rota={r.route} /> : key === "planos" ? (r) => <ItensPlano key={r.jobplanid} jp={r} /> : undefined} />
     </>
