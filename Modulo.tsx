@@ -32,6 +32,28 @@ function Paradas({ rota }: { rota: string }) {
     campos="stopsequence:Sequência:num;description:Descrição;assetnum:Ativo:@asset.assetnum;location:Local:@locations.location;jpnum:Plano:@jobplan.jpnum" />;
 }
 
+function ItensPlano({ jp }: { jp: any }) {
+  const [d, setD] = useState<any[][]>([[], [], []]);
+  const load = useCallback(async () => {
+    const res = await Promise.all(["jobtask", "joblabor", "jobmaterial"].map((t) =>
+      db.from(t).select("*").eq("jpnum", jp.jpnum).eq("pluscrevnum", jp.pluscrevnum).eq("siteid", jp.siteid)));
+    setD(res.map((r) => r.data ?? []));
+  }, [jp.jpnum, jp.pluscrevnum, jp.siteid]);
+  useEffect(() => { load(); }, [load]);
+  const chave = { jpnum: jp.jpnum, pluscrevnum: jp.pluscrevnum };
+  return (
+    <>
+      <Crud titulo="Tarefas do plano" table="jobtask" rows={[...d[0]].sort((a, b) => a.jptask - b.jptask)} reload={load} novo={{ ...chave, jptask: (d[0].length + 1) * 10 }}
+        cols="jptask:Tarefa,description:Descrição,taskduration:Duração (h)" campos="jptask:Tarefa:num;description:Descrição;taskduration:Duração (h):num" />
+      <Crud titulo="Mão de obra" table="joblabor" rows={d[1]} reload={load} novo={{ ...chave, quantity: 1 }}
+        cols="craft:Ofício,quantity:Qtd,laborhrs:Horas,rate:Taxa" campos="craft:Ofício;skilllevel:Nível;laborcode:Técnico;quantity:Quantidade:num;laborhrs:Horas:num;rate:Taxa:num" />
+      <Crud titulo="Materiais, serviços e ferramentas" table="jobmaterial" rows={d[2]} reload={load} novo={{ ...chave, linetype: "ITEM", itemqty: 1 }}
+        cols="linetype:Tipo,itemnum:Item,description:Descrição,itemqty:Qtd,unitcost:Custo unit."
+        campos="linetype:Tipo:ITEM|MATERIAL|SERVICE|TOOL;itemnum:Item:@item.itemnum;description:Descrição;itemqty:Quantidade:num;unitcost:Custo unitário:num" />
+    </>
+  );
+}
+
 export default function Modulo() {
   const key = useParams<{ modulo: string }>().modulo!;
   const m = M[key];
@@ -54,7 +76,7 @@ export default function Modulo() {
       {msg && <p className="mb-2 text-sm">{msg}</p>}
       <Crud table={m.tab} cols={m.cols} campos={m.campos} novo={m.novo} rows={rows} reload={load}
         acao={key === "mp" ? (r) => <button className="ml-3 bg-neutral-800 text-white px-2 py-1" onClick={() => gerar(r)}>Gerar OS</button> : undefined}
-        filho={key === "rotas" ? (r) => <Paradas rota={r.route} /> : undefined} />
+        filho={key === "rotas" ? (r) => <Paradas rota={r.route} /> : key === "planos" ? (r) => <ItensPlano key={r.jobplanid} jp={r} /> : undefined} />
     </>
   );
 }
