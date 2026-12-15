@@ -5,7 +5,7 @@ import Detalhe from "./pages/Detalhe";
 import Modulo from "./pages/Modulo";
 import "./index.css";
 
-const menu = [["/os", "Ordens de Serviço"], ["/locais", "Locais"], ["/ativos", "Ativos"], ["/planos", "Planos de Trabalho"], ["/rotas", "Rotas"], ["/mp", "Manutenção Preventiva"]];
+const menu = [["/os", "Ordens de Serviço"], ["/locais", "Locais"], ["/ativos", "Ativos"], ["/itens", "Item Mestre"], ["/planos", "Planos de Trabalho"], ["/rotas", "Rotas"], ["/mp", "Manutenção Preventiva"]];
 
 function App() {
   const { pathname } = useLocation();

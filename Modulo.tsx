@@ -1,24 +1,45 @@
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { db } from "../lib/supabase";
-import Grid from "../components/Grid";
+import { Crud } from "../components/Grid";
 
-const M: Record<string, [string, string, string]> = {
-  locais: ["Locais", "locations", "location:Local,description:Descrição,type:Tipo,status:Status"],
-  ativos: ["Ativos", "asset", "assetnum:Ativo,description:Descrição,location:Local,cxabcd:ABC,status:Status"],
-  planos: ["Planos de Trabalho", "jobplan", "jpnum:Plano,description:Descrição,jpduration:Duração,status:Status"],
-  rotas: ["Rotas", "routes", "route:Rota,description:Descrição,routestopsbecome:Paradas viram,status:Status"],
-  mp: ["Manutenção Preventiva", "pm", "pmnum:MP,description:Descrição,route:Rota,nextdate:Próxima data,status:Status"],
+const ST = "ACTIVE|INACTIVE";
+type Mod = { t: string; tab: string; cols: string; campos: string; novo?: any };
+const M: Record<string, Mod> = {
+  locais: { t: "Locais", tab: "locations", cols: "location:Local,description:Descrição,type:Tipo,status:Status", novo: { type: "OPERATING", status: "OPERATING" },
+    campos: "location:Local;description:Descrição;type:Tipo:OPERATING|STOREROOM|REPAIR;status:Status:OPERATING|DECOMMISSIONED;glaccount:Conta contábil;cxpersongroup:Grupo;cxassettype:Tipo de ativo;cxglseg:CX GL Seg;cxposition:Posição" },
+  ativos: { t: "Ativos", tab: "asset", cols: "assetnum:Ativo,description:Descrição,location:Local,status:Status", novo: { status: "OPERATING" },
+    campos: "assetnum:Ativo;description:Descrição;location:Local:@locations.location;parent:Ativo pai:@asset.assetnum;status:Status;priority:Prioridade:num;serialnum:Nº série;manufacturer:Fabricante;failurecode:Classe de falha;isrunning:Em funcionamento:bool;cxpersongroup:Grupo;cxabcd:ABC;cxcomplevel:Complexidade;cxglseg:CX GL Seg;cxposition:Posição;cxrelatedid:Nº ativo relacionado" },
+  itens: { t: "Item Mestre", tab: "item", cols: "itemnum:Item,description:Descrição,itemtype:Tipo,status:Status", novo: { itemtype: "ITEM", status: "ACTIVE" },
+    campos: "itemnum:Item;description:Descrição;itemtype:Tipo:ITEM|TOOL|SERVICE;issueunit:Unid. saída;orderunit:Unid. compra;rotating:Rotativo:bool;status:Status;cxsapmat:Material SAP;cxitemclass:Classe;cxprodfam:Família" },
+  planos: { t: "Planos de Trabalho", tab: "jobplan", cols: "jpnum:Plano,description:Descrição,jpduration:Duração,status:Status", novo: { status: "ACTIVE" },
+    campos: `jpnum:Plano;description:Descrição;pluscrevnum:Revisão:num;status:Status:${ST};jpduration:Duração (h):num;priority:Prioridade:num;cxworktype:Tipo de serviço;cxpersongroup:CX Grupo;persongroup:Grupo;supervisor:Supervisor` },
+  rotas: { t: "Rotas", tab: "routes", cols: "route:Rota,description:Descrição,routestopsbecome:Paradas viram,status:Status", novo: { status: "ACTIVE", routestopsbecome: "TASK" },
+    campos: `route:Rota;description:Descrição;status:Status:${ST};routestopsbecome:Paradas viram:TASK|CHILDWO|NONE;cxpersongroup:Grupo` },
+  mp: { t: "Manutenção Preventiva", tab: "pm", cols: "pmnum:MP,description:Descrição,nextdate:Próxima data,status:Status", novo: { status: "ACTIVE", worktype: "PM", frequency: 1, frequnit: "MONTHS" },
+    campos: `pmnum:MP;description:Descrição;status:Status:${ST};assetnum:Ativo:@asset.assetnum;location:Local:@locations.location;route:Rota:@routes.route;jpnum:Plano de trabalho:@jobplan.jpnum;worktype:Tipo:CM|PM|EM;priority:Prioridade:num;frequency:Frequência:num;frequnit:Unidade:DAYS|WEEKS|MONTHS|YEARS;nextdate:Próxima data:datetime-local;leadtime:Antecedência (dias):num;autogen:Gerar automático:bool;cxpersongroup:Grupo;cxexecdept:Depto. execução;cxcraft:Ofício` },
 };
 
+function Paradas({ rota }: { rota: string }) {
+  const [rows, setRows] = useState<any[]>([]);
+  const load = useCallback(async () => {
+    const { data } = await db.from("route_stop").select("*").eq("route", rota).order("stopsequence");
+    setRows(data ?? []);
+  }, [rota]);
+  useEffect(() => { load(); }, [load]);
+  return <Crud titulo={`Paradas da rota ${rota}`} table="route_stop" rows={rows} reload={load} novo={{ route: rota, stopsequence: (rows.length + 1) * 10 }}
+    cols="stopsequence:Seq.,description:Descrição,assetnum:Ativo,location:Local"
+    campos="stopsequence:Sequência:num;description:Descrição;assetnum:Ativo:@asset.assetnum;location:Local:@locations.location;jpnum:Plano:@jobplan.jpnum" />;
+}
+
 export default function Modulo() {
-  const key = useParams<{ modulo: string }>().modulo;
-  const m = M[key!];
+  const key = useParams<{ modulo: string }>().modulo!;
+  const m = M[key];
   const [rows, setRows] = useState<any[]>([]);
   const [msg, setMsg] = useState("");
   const load = useCallback(async () => {
     if (!m) return;
-    const { data, error } = await db.from(m[1]).select("*");
+    const { data, error } = await db.from(m.tab).select("*");
     setRows(data ?? []); if (error) setMsg(error.message);
   }, [m]);
   useEffect(() => { load(); }, [load]);
@@ -29,9 +50,11 @@ export default function Modulo() {
   }
   return (
     <>
-      <h1 className="text-2xl mb-3">{m[0]}</h1>
+      <h1 className="text-2xl mb-3">{m.t}</h1>
       {msg && <p className="mb-2 text-sm">{msg}</p>}
-      <Grid rows={rows} cols={m[2]} link={key === "mp" ? (r) => <>{r.pmnum} <button className="ml-2 bg-blue-700 text-white px-2 py-1" onClick={() => gerar(r)}>Gerar OS</button></> : undefined} />
+      <Crud table={m.tab} cols={m.cols} campos={m.campos} novo={m.novo} rows={rows} reload={load}
+        acao={key === "mp" ? (r) => <button className="ml-3 bg-neutral-800 text-white px-2 py-1" onClick={() => gerar(r)}>Gerar OS</button> : undefined}
+        filho={key === "rotas" ? (r) => <Paradas rota={r.route} /> : undefined} />
     </>
   );
 }

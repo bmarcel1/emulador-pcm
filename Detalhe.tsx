@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { db } from "../lib/supabase";
-import Grid from "../components/Grid";
+import Grid, { Crud, Form } from "../components/Grid";
+import { CAMPOS_OS } from "./Lista";
 
 const ABAS = ["Ordem de Serviço", "Planos", "Reais", "Log", "Relatório de Falhas"];
 
@@ -28,6 +29,8 @@ export default function Detalhe() {
   }
   if (!wo) return <p>{erro || "Carregando…"}</p>;
   const T = (titulo: string, k: string, cols: string) => <section className="mb-4"><h2 className="font-semibold mb-1">{titulo}</h2><Grid rows={d[k] ?? []} cols={cols} /></section>;
+  const C = (titulo: string, table: string, rows: any[], cols: string, campos: string, novo: any = {}, col = "wonum") =>
+    <Crud key={titulo + aba} titulo={titulo} table={table} rows={rows} cols={cols} campos={campos} reload={load} novo={{ [col]: wo.wonum, ...novo }} />;
   const wp = (tipos: string[]) => (d.wpi ?? []).filter((r) => tipos.includes(r.linetype));
   const custos = [["Horas de mão de obra", "labhrs"], ["Mão de obra", "labcost"], ["Materiais", "matcost"], ["Serviços", "servcost"], ["Ferramentas", "toolcost"]]
     .map(([n, k]) => ({ n, p: wo["est" + k], r: wo["act" + k], v: (Number(wo["act" + k]) - Number(wo["est" + k])).toFixed(2) }));
@@ -44,32 +47,31 @@ export default function Detalhe() {
         {ABAS.map((a) => <button key={a} onClick={() => setAba(a)} className={`px-4 py-2 text-sm whitespace-nowrap border-b-2 ${a === aba ? "border-blue-700 font-semibold" : "border-transparent"}`}>{a}</button>)}
       </div>
       {aba === ABAS[0] && <>
-        <dl className="grid sm:grid-cols-3 gap-3 bg-white p-4 mb-4 text-sm">
-          {"worktype,status,statusdate,assetnum,location,pmnum,jpnum,route,reportdate,reportedby,targstartdate,targcompdate,schedstart,schedfinish,actstart,actfinish,cxpersongroup,cxexecdept,cxcraft,cxassetcomp,cxassetsys,cxglseg,cxworeason,siteid,orgid".split(",").map((k) =>
-            <div key={k}><dt className="text-neutral-500">{k}</dt><dd className="border-b min-h-6">{String(wo[k] ?? "")}</dd></div>)}
-        </dl>
-        {T("Vários ativos e locais", "multi", "sequence:Seq.,assetnum:Ativo,location:Local")}
+        <Form key={wo.statusdate} table="workorder" campos={CAMPOS_OS} record={wo} onDone={(x) => { if (x) { setWo(x); load(); } else window.location.hash = "/os"; }} />
+        {C("Vários ativos e locais", "multiassetlocci", d.multi ?? [], "sequence:Seq.,assetnum:Ativo,location:Local", "sequence:Seq.:num;assetnum:Ativo:@asset.assetnum;location:Local:@locations.location", {}, "recordkey")}
         {T("Histórico de status", "hist", "status:Status,changedate:Data,changeby:Por")}
       </>}
       {aba === "Planos" && <>
-        {T("Tarefas e OS filhas", "tar", "taskid:ID,wonum:OS,description:Descrição,assetnum:Ativo,status:Status")}
-        {T("Mão de obra", "wpl", "craft:Ofício,quantity:Qtd,laborhrs:Horas,rate:Taxa")}
+        <Crud titulo="Tarefas" table="workorder" rows={d.tar ?? []} reload={load} cols="taskid:ID,description:Descrição,assetnum:Ativo,status:Status"
+          campos="wonum:Nº da tarefa;taskid:ID:num;description:Descrição;assetnum:Ativo:@asset.assetnum;estdur:Duração (h):num;status:Status:WAPPR|APPR|INPRG|COMP|CLOSE|CAN"
+          novo={{ parent: wo.wonum, istask: true, status: "WAPPR", taskid: ((d.tar?.length ?? 0) + 1) * 10, wonum: `${wo.wonum}-${(d.tar?.length ?? 0) + 1}` }} />
+        {C("Mão de obra", "wplabor", d.wpl ?? [], "craft:Ofício,quantity:Qtd,laborhrs:Horas,rate:Taxa", "craft:Ofício;skilllevel:Nível;laborcode:Técnico;quantity:Quantidade:num;laborhrs:Horas:num;rate:Taxa:num", { quantity: 1 })}
         {([["Materiais", ["ITEM", "MATERIAL"]], ["Serviços", ["SERVICE"]], ["Ferramentas", ["TOOL"]]] as [string, string[]][]).map(([n, t]) =>
-          <section key={n} className="mb-4"><h2 className="font-semibold mb-1">{n}</h2><Grid rows={wp(t)} cols="itemnum:Item,description:Descrição,itemqty:Qtd,unitcost:Custo unit.,linecost:Total" /></section>)}
+          C(n, "wpitem", wp(t), "description:Descrição,itemnum:Item,itemqty:Qtd,unitcost:Custo unit.,linecost:Total", `linetype:Tipo:${t.join("|")};itemnum:Item:@item.itemnum;description:Descrição;itemqty:Quantidade:num;unitcost:Custo unitário:num;location:Local:@locations.location;directreq:Compra direta:bool`, { linetype: t[0], itemqty: 1 }))}
       </>}
       {aba === "Reais" && <>
         <h2 className="font-semibold mb-1">Planejado x Real</h2>
         <div className="mb-4"><Grid rows={custos} cols="n:Categoria,p:Planejado,r:Real,v:Variação" /></div>
-        {T("Mão de obra", "lab", "laborcode:Técnico,craft:Ofício,regularhrs:Horas,linecost:Total")}
-        {T("Materiais", "mat", "itemnum:Item,issuetype:Tipo,quantity:Qtd,linecost:Total")}
-        {T("Serviços", "srv", "description:Descrição,quantity:Qtd,linecost:Total")}
-        {T("Ferramentas", "tool", "itemnum:Ferramenta,toolhrs:Horas,linecost:Total")}
+        {C("Mão de obra", "labtrans", d.lab ?? [], "laborcode:Técnico,craft:Ofício,regularhrs:Horas,linecost:Total", "laborcode:Técnico;craft:Ofício;startdateentered:Data início:date;finishdateentered:Data fim:date;regularhrs:Horas:num;payrate:Taxa:num", {}, "refwo")}
+        {C("Materiais", "matusetrans", d.mat ?? [], "itemnum:Item,issuetype:Tipo,quantity:Qtd,linecost:Total", "itemnum:Item:@item.itemnum;issuetype:Tipo:ISSUE|RETURN;quantity:Quantidade:num;unitcost:Custo unitário:num;storeloc:Almoxarifado:@locations.location", { issuetype: "ISSUE" }, "refwo")}
+        {C("Serviços", "servrectrans", d.srv ?? [], "description:Descrição,quantity:Qtd,linecost:Total", "itemnum:Serviço:@item.itemnum;description:Descrição;quantity:Quantidade:num;unitcost:Custo unitário:num", {}, "refwo")}
+        {C("Ferramentas", "tooltrans", d.tool ?? [], "itemnum:Ferramenta,toolhrs:Horas,linecost:Total", "itemnum:Ferramenta:@item.itemnum;toolqty:Quantidade:num;toolhrs:Horas:num;toolrate:Taxa:num", { toolqty: 1 }, "refwo")}
       </>}
       {aba === "Log" && <>
-        {T("Worklog", "log", "createdate:Data,createby:Por,logtype:Tipo,description:Descrição")}
-        {T("Descrição longa", "ld", "ldtext:Texto")}
+        {C("Worklog", "worklog", d.log ?? [], "description:Descrição,logtype:Tipo,createby:Por,createdate:Data", "logtype:Tipo:CLIENTNOTE|WORK|UPDATE;createby:Por;description:Descrição:area", {}, "recordkey")}
+        <Crud titulo="Descrição longa" table="longdescription" rows={d.ld ?? []} reload={load} cols="ldtext:Texto" campos="ldtext:Texto:area" novo={{ ldownertable: "WORKORDER", ldownercol: "DESCRIPTION", ldkey: wo.workorderid }} />
       </>}
-      {aba === ABAS[4] && T("Relatório de falhas", "fail", "linenum:Linha,type:Tipo,failurecode:Código,assetnum:Ativo")}
+      {aba === ABAS[4] && C("Relatório de falhas", "failurereport", d.fail ?? [], "type:Tipo,linenum:Linha,failurecode:Código", "type:Tipo:PROBLEM|CAUSE|REMEDY;linenum:Linha:num;failurecode:Código;assetnum:Ativo:@asset.assetnum", { assetnum: wo.assetnum })}
     </>
   );
 }
